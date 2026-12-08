@@ -10,6 +10,7 @@
   const PAGES = {
     front: { render: frontPage },
     archive: { render: archivePage },
+    index: { render: indexPage },
   };
 
   const state = { meta: null, editions: [], route: null, seq: 0, wire: [], sent: {} };
@@ -200,6 +201,34 @@
         wirePlate();
       },
     };
+  }
+
+  /* ---------- directory ---------- */
+  async function indexPage(args) {
+    const edition = args[0] !== undefined && args[0] !== "" ? Number(args[0]) : state.editions.length - 1;
+    const ops = await api("/api/ops?edition=" + edition);
+    const groups = {};
+    const order = [];
+    ops.forEach((o) => {
+      const tag = (o.tags && o.tags[0]) || "General";
+      if (!groups[tag]) { groups[tag] = []; order.push(tag); }
+      groups[tag].push(o);
+    });
+    const ads = order.map((tag) => `<h3>${esc(tag)}</h3>` + groups[tag].map((o) => {
+      let stamp = "";
+      if (o.deprecated) stamp = `<span class="stamp">Deprecated</span>`;
+      else if (o.since === edition && edition > 0) stamp = `<span class="stamp new">New</span>`;
+      else if (o.level === "breaking") stamp = `<span class="stamp">Changed</span>`;
+      else if (o.level === "warning") stamp = `<span class="stamp warn">Revised</span>`;
+      return `<a class="ad${o.deprecated ? " withdrawn" : ""}" href="${opLink(edition, o.method, o.path)}">${stamp}` +
+        `<span class="verb">${esc(o.method)}</span> <span class="path">${esc(o.path)}</span>` +
+        (o.summary ? `<span class="what">${esc(o.summary)}</span>` : "") +
+        `<span class="tagline">${o.operation_id ? esc(o.operation_id) + " · " : ""}since ${esc(edName(o.since))}</span></a>`;
+    }).join("")).join("");
+    const picker = state.editions.map((e, i) => i === edition ? `<b>${esc(edName(i))}</b>` : `<a href="#/index/${i}">${esc(edName(i))}</a>`).join(" · ");
+    const html = `<div class="kicker calm">Directory</div><h1 class="headline">${P.plural(ops.length, "operation", "operations")} in edition ${esc(edName(edition))}</h1>` +
+      `<div class="byline"><span>Listed by tag</span><span>Editions: ${picker}</span></div><div class="classifieds">${ads}</div>`;
+    return { html };
   }
 
   /* ---------- start ---------- */

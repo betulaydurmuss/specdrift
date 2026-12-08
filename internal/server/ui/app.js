@@ -50,6 +50,7 @@
     const i = op.indexOf(" ");
     return i < 0 ? ["", op] : [op.slice(0, i), op.slice(i + 1)];
   }
+  function capital(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
   function rowLinks(root) {
     root.querySelectorAll("tr[data-href]").forEach((tr) => {
       tr.tabIndex = 0;
@@ -396,7 +397,7 @@
     const items = c.problems.map((p) => `<p class="correction"><b class="${esc(p.severity)}">${esc(word[p.severity] || p.severity)}.</b> In <code>${esc(p.where)}</code>${p.line ? `, line ${p.line}` : ""}: ${P.code(p.message)}.</p>`).join("");
     const picker = state.editions.map((e, i) => i === edition ? `<b>${esc(edName(i))}</b>` : `<a href="#/corrections/${i}">${esc(edName(i))}</a>`).join(" · ");
     const count = (s) => c.problems.filter((p) => p.severity === s).length;
-    const html = `<div class="kicker calm">Corrections and clarifications</div><h1 class="headline">${c.problems.length ? `${P.plural(count("error"), "error", "errors")}, ${P.plural(count("warning"), "warning", "warnings")} in ${esc(c.source)}` : `${esc(c.source)} reads cleanly`}</h1>` +
+    const html = `<div class="kicker calm">Corrections and clarifications</div><h1 class="headline">${c.problems.length ? `${capital(P.plural(count("error"), "error", "errors"))}, ${P.plural(count("warning"), "warning", "warnings")} in ${esc(c.source)}` : `${esc(c.source)} reads cleanly`}</h1>` +
       `<div class="byline"><span>What specdrift check found</span><span>Editions: ${picker}</span></div>` +
       (items ? `<div class="corrections">${items}</div>` : `<p class="deck">Nothing to correct: every reference resolves, every path parameter is described and every operation has a success response.</p>`);
     return { html };

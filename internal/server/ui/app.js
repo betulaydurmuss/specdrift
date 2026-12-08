@@ -11,6 +11,7 @@
     front: { render: frontPage },
     archive: { render: archivePage },
     index: { render: indexPage },
+    op: { render: featurePage },
   };
 
   const state = { meta: null, editions: [], route: null, seq: 0, wire: [], sent: {} };
@@ -229,6 +230,100 @@
     const html = `<div class="kicker calm">Directory</div><h1 class="headline">${P.plural(ops.length, "operation", "operations")} in edition ${esc(edName(edition))}</h1>` +
       `<div class="byline"><span>Listed by tag</span><span>Editions: ${picker}</span></div><div class="classifieds">${ads}</div>`;
     return { html };
+  }
+
+  /* ---------- feature ---------- */
+  async function featurePage(args) {
+    const [edition, method, ...rest] = args;
+    const path = rest.join("/");
+    const op = await api(`/api/op?edition=${encodeURIComponent(edition)}&method=${encodeURIComponent(method)}&path=${encodeURIComponent(path)}`);
+    const paramRows = op.parameters.map((p) => `<tr><td><code>${esc(p.name)}</code>${p.deprecated ? ` <span class="muted">(deprecated)</span>` : ""}</td><td>${esc(p.in)}</td>` +
+      `<td><code>${esc(p.schema.type)}</code>${p.schema.enum ? ` <span class="muted">${esc(p.schema.enum.join(" | "))}</span>` : ""}${p.schema.rules ? `<br><span class="muted">${esc(p.schema.rules.join(", "))}</span>` : ""}</td>` +
+      `<td>${p.required ? `<span class="req">required</span>` : ""}</td><td>${esc(p.description || "")}</td></tr>`).join("");
+    const params = op.parameters.length ? `<table class="ruled"><thead><tr><th>Parameter</th><th>In</th><th>Type</th><th></th><th>Notes</th></tr></thead><tbody>${paramRows}</tbody></table>` : `<p class="muted">No parameters.</p>`;
+    const mediaBlock = (m, label) => `<p class="muted mono">${esc(m.type)}</p>${P.specimen(m.schema)}` +
+      (m.sample ? `<pre class="clipping"><span class="caption">${esc(label)}, ${m.source === "example" ? "from the description's examples" : "set by the mock from the schema"}</span>${P.json(m.sample)}</pre>` : "");
+    const body = op.body ? `<div class="section-head">The request<em>${op.body.required ? "body required" : "body optional"}</em></div>` +
+      (op.body.description ? `<p>${esc(op.body.description)}</p>` : "") + op.body.content.map((m) => mediaBlock(m, "Sample request")).join("") : "";
+    const responses = op.responses.map((r) => `<div class="response-head"><span class="code${r.code.startsWith("2") ? "" : " err"}">${esc(r.code)}</span><em>${esc(r.description || "")}</em></div>` +
+      (r.headers ? `<p class="muted">Headers: ${r.headers.map((h) => `<code>${esc(h.name)}</code> ${esc(h.schema.type)}`).join(", ")}</p>` : "") +
+      (r.content || []).slice(0, 1).map((m) => mediaBlock(m, "Sample response")).join("")).join("");
+    const history = op.history.map((h) => {
+      const cls = !h.present ? "gone" : h.index === op.history.findIndex((x) => x.present) ? "born" : "";
+      let text;
+      if (!h.present && h.changes.length) text = `<p class="c-breaking">Withdrawn.</p>`;
+      else if (!h.present) text = `<p class="muted">Not in this edition.</p>`;
+      else if (cls === "born") text = `<p>First appears.</p>`;
+      else if (!h.changes.length) text = `<p class="muted">Unchanged.</p>`;
+      else text = h.changes.slice(0, 5).map((c) => `<p class="c-${esc(c.level)}">${P.code(c.message)}${c.where ? ` <span class="muted">(${esc(c.where)})</span>` : ""}</p>`).join("") + (h.changes.length > 5 ? `<p class="muted">and ${h.changes.length - 5} more</p>` : "");
+      return `<li class="${cls}"><b>${esc(h.version || "#" + (h.index + 1))}</b>${text}</li>`;
+    }).join("");
+    const html = `<div class="feature-head"><div class="kicker${op.deprecated ? "" : " calm"}">${op.deprecated ? "Deprecated" : (op.tags && op.tags[0]) || "Operation"}</div>` +
+      `<h1 class="headline"><span class="verb">${esc(op.method)}</span> ${esc(op.path)}</h1>` +
+      (op.summary ? `<p class="deck">${esc(op.summary)}</p>` : "") +
+      `<div class="byline"><span>${op.operation_id ? "operationId " + esc(op.operation_id) : "no operationId"}</span><span>Edition ${esc(edName(op.edition))}</span><span>Line ${op.line} of ${esc((state.editions[op.edition] || {}).source || "")}</span></div></div>` +
+      `<div class="feature"><div class="main">${op.description ? `<p class="lead">${esc(op.description)}</p>` : ""}` +
+      `<div class="section-head">Parameters<em>${op.parameters.length}</em></div>${params}${body}` +
+      `<div class="section-head">Responses<em>${op.responses.length}</em></div>${responses}</div>` +
+      `<aside class="side"><div class="section-head">The story so far</div><ul class="timeline">${history}</ul>` +
+      `<div class="section-head">Letters to the mock</div>${letter(op)}</aside></div>`;
+    return { html, after: () => wireLetter(op) };
+  }
+
+  const SAMPLE_UUID = "0d6f4b1c-2a7e-4f3b-9a51-6c8d2e7f1a90";
+  function sampleFor(p) {
+    const t = p.schema.type || "";
+    if (p.schema.enum) return p.schema.enum[0];
+    if (t.includes("uuid")) return SAMPLE_UUID;
+    if (t.startsWith("integer") || t.startsWith("number")) return "1";
+    if (t.startsWith("boolean")) return "true";
+    return "example";
+  }
+
+  function letter(op) {
+    const latest = op.edition === state.editions.length - 1;
+    if (!latest) return `<p class="muted">The mock serves the newest edition only. Open this operation in edition ${esc(edName(state.editions.length - 1))} to try it.</p>`;
+    let path = op.path;
+    op.parameters.filter((p) => p.in === "path").forEach((p) => { path = path.replace("{" + p.name + "}", encodeURIComponent(sampleFor(p))); });
+    const query = op.parameters.filter((p) => p.in === "query" && p.required).map((p) => `${encodeURIComponent(p.name)}=${encodeURIComponent(sampleFor(p))}`).join("&");
+    const headers = op.parameters.filter((p) => p.in === "header" && p.required).map((p) => `${p.name}: ${sampleFor(p)}`).join("\n");
+    const sample = op.body && op.body.content[0] ? op.body.content[0].sample || "" : "";
+    return `<form class="letter" id="letter"><h4>Try it against the mock</h4>` +
+      `<div class="row"><div><label for="l-path">${esc(op.method)}</label><input id="l-path" value="${esc(path + (query ? "?" + query : ""))}" spellcheck="false"></div><button class="btn" type="submit">Send</button></div>` +
+      `<label for="l-headers">Headers</label><textarea id="l-headers" spellcheck="false" placeholder="Prefer: code=404">${esc(headers)}</textarea>` +
+      (op.body ? `<label for="l-body">Body</label><textarea id="l-body" spellcheck="false">${esc(sample)}</textarea>` : "") +
+      `<div class="reply" id="l-reply"></div></form>`;
+  }
+
+  function wireLetter(op) {
+    const f = $("#letter");
+    if (!f) return;
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const reply = $("#l-reply");
+      const headers = Object.assign({}, auth());
+      $("#l-headers").value.split("\n").forEach((line) => {
+        const i = line.indexOf(":");
+        if (i > 0) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+      });
+      const init = { method: op.method, headers };
+      const b = $("#l-body");
+      if (b && b.value.trim()) {
+        init.body = b.value;
+        if (!Object.keys(headers).some((k) => k.toLowerCase() === "content-type")) headers["Content-Type"] = "application/json";
+      }
+      reply.innerHTML = `<p class="muted">Sent.</p>`;
+      try {
+        const res = await fetch("/mock" + $("#l-path").value, init);
+        const text = await res.text();
+        let pretty = text;
+        try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch (err) { /* not JSON */ }
+        reply.innerHTML = `<p class="status${res.ok ? "" : " bad"}">${res.status} ${esc(res.statusText)}</p>` +
+          (pretty ? `<pre class="clipping">${P.json(pretty)}</pre>` : "");
+      } catch (err) {
+        reply.innerHTML = `<p class="status bad">${esc(err.message)}</p>`;
+      }
+    });
   }
 
   /* ---------- start ---------- */

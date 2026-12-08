@@ -228,6 +228,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .brief b { font-variant: small-caps; letter-spacing: .04em; }
 
 figure.plate { margin: 0 0 16px; }
+figure.plate.spaced { max-width: 560px; }
 figure.plate svg { display: block; width: 100%; height: auto; }
 figure.plate figcaption { font-size: 12.5px; font-style: italic; color: var(--ink-2); border-top: 1px solid var(--rule); padding-top: 4px; margin-top: 4px; }
 figure.plate figcaption b { font-style: normal; font-variant: small-caps; }

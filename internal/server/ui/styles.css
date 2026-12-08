@@ -179,7 +179,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .front > .side { padding-left: 22px; }
 .columns { column-count: 3; column-gap: 26px; column-rule: 1px solid var(--rule-soft); }
 .columns.two { column-count: 2; }
-.lead { margin: 0 0 12px; text-align: justify; hyphens: auto; }
+.lead { margin: 0 0 12px; hyphens: auto; }
 .lead::first-letter {
   float: left;
   font: 700 68px/0.82 var(--display);
@@ -191,9 +191,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .story h3 { font: 700 20px/1.15 var(--display); margin: 2px 0 4px; }
 .story h3 a { text-decoration: none; }
 .story h3 a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
-.story .dateline { font-variant: small-caps; letter-spacing: .05em; font-weight: 700; }
+.story .dateline { font: 700 13.5px var(--mono); letter-spacing: -0.01em; }
 .story.breaking h3 { color: var(--red); }
-.story p { margin: 0 0 6px; text-align: justify; hyphens: auto; font-size: 15.5px; }
+.story p { margin: 0 0 6px; font-size: 15.5px; }
 .story ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 14.5px; }
 .story li { padding: 2px 0 2px 14px; position: relative; text-align: left; }
 .story li::before { content: "\25AA"; position: absolute; left: 0; color: var(--ink-3); }
@@ -316,7 +316,7 @@ figure.plate figcaption b { font-style: normal; font-variant: small-caps; }
 .ad.withdrawn .path, .ad.withdrawn .verb { text-decoration: line-through; text-decoration-color: var(--red); }
 
 /* ---------- feature (operation) ---------- */
-.feature-head { border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin-bottom: 14px; }
+.feature-head { margin-bottom: 14px; }
 .feature-head .headline { font-family: var(--mono); font-size: 40px; letter-spacing: -0.02em; word-break: break-all; }
 .feature-head .headline .verb { color: var(--red); }
 .feature { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 0; }

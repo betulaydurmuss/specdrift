@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>specdrift</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="sheet">
+  <header class="masthead">
+    <div class="ear ear-left" id="ear-left"><small>This edition</small><b>-</b><span>-</span></div>
+    <div class="nameplate">
+      <a href="#/front" class="title">The Specdrift Record</a>
+      <p class="motto">All the changes fit to print</p>
+    </div>
+    <div class="ear ear-right" id="ear-right"><small>Forecast</small><b>-</b><span>-</span></div>
+  </header>
+  <div class="folio" id="folio">
+    <span id="folio-vol">-</span>
+    <span id="folio-date">-</span>
+    <span id="folio-api">-</span>
+    <span class="press" id="press" title="Live updates"><i></i><em>off the press</em></span>
+  </div>
+  <nav class="sections" aria-label="Sections">
+    <a href="#/front" data-page="front">Front Page</a>
+    <a href="#/archive" data-page="archive">Back Issues</a>
+    <a href="#/index" data-page="index">Directory</a>
+    <a href="#/wire" data-page="wire">The Wire</a>
+    <a href="#/corrections" data-page="corrections">Corrections</a>
+  </nav>
+  <div class="extra" id="extra" hidden><b>Late edition</b><span id="extra-msg"></span><button type="button" id="extra-read">Read it</button></div>
+  <main id="page" class="page" tabindex="-1"></main>
+  <footer class="colophon">
+    <span id="colo-mode">-</span>
+    <span>Printed by specdrift <span id="colo-version">-</span></span>
+    <span id="colo-mock">-</span>
+  </footer>
+</div>
+
+<template id="tpl-error">
+  <div class="stop-press">
+    <small>Stop press</small>
+    <h2>This page could not be set</h2>
+    <p class="stop-msg"></p>
+    <p>Check that specdrift is still running and that the token in the address is right.</p>
+  </div>
+</template>
+
+<script src="press.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

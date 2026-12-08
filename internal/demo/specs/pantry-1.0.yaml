@@ -1,0 +1,275 @@
+openapi: 3.0.3
+info:
+  title: Pantry API
+  version: "1.0"
+  description: |
+    Keeps track of what is in a household's kitchen, what is about to
+    expire and what to cook with it.
+servers:
+  - url: https://api.pantry.example/v1
+tags:
+  - name: items
+  - name: recipes
+  - name: shopping
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Liveness check
+      responses:
+        "200":
+          description: The service is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [ok], example: ok}
+  /items:
+    get:
+      operationId: listItems
+      summary: List what is in the pantry
+      tags: [items]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - name: category
+          in: query
+          schema: {$ref: "#/components/schemas/Category"}
+      responses:
+        "200":
+          description: A page of items
+          headers:
+            X-Total-Count:
+              description: Items matching the filter
+              schema: {type: integer, minimum: 0}
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Item"}
+    post:
+      operationId: addItem
+      summary: Put something in the pantry
+      tags: [items]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewItem"}
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /items/{itemId}:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    get:
+      operationId: getItem
+      summary: One item
+      tags: [items]
+      responses:
+        "200":
+          description: The item
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: updateItem
+      summary: Change quantity or expiry
+      tags: [items]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quantity: {type: number, minimum: 0}
+                expires: {type: string, format: date}
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Item"}
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: removeItem
+      summary: Take an item out
+      tags: [items]
+      responses:
+        "204":
+          description: Removed
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /recipes:
+    get:
+      operationId: listRecipes
+      summary: Recipes, best match for the pantry first
+      tags: [recipes]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - name: only_cookable
+          in: query
+          description: Only recipes the pantry has everything for
+          schema: {type: boolean, default: false}
+      responses:
+        "200":
+          description: Recipes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Recipe"}
+  /recipes/{recipeId}:
+    parameters:
+      - $ref: "#/components/parameters/RecipeId"
+    get:
+      operationId: getRecipe
+      summary: One recipe
+      tags: [recipes]
+      responses:
+        "200":
+          description: The recipe
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Recipe"}
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /recipes/{recipeId}/cook:
+    parameters:
+      - $ref: "#/components/parameters/RecipeId"
+    post:
+      operationId: cookRecipe
+      summary: Cook a recipe and use up its ingredients
+      tags: [recipes]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                servings: {type: integer, minimum: 1, maximum: 12, example: 4}
+      responses:
+        "200":
+          description: What was used
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [used]
+                properties:
+                  used:
+                    type: array
+                    items: {$ref: "#/components/schemas/Ingredient"}
+        "409":
+          description: Something is missing
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+  /shopping-list:
+    get:
+      operationId: shoppingList
+      summary: What to buy
+      tags: [shopping]
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/ShoppingEntry"}
+components:
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: Page size
+      schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    RecipeId:
+      name: recipeId
+      in: path
+      required: true
+      schema: {type: string, pattern: "^[a-z0-9-]+$", example: shakshuka}
+  responses:
+    NotFound:
+      description: No such thing
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    BadRequest:
+      description: The request did not match the schema
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+  schemas:
+    Category:
+      type: string
+      enum: [produce, dairy, pantry, frozen]
+    NewItem:
+      type: object
+      required: [name, quantity]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80, example: Eggs}
+        category: {$ref: "#/components/schemas/Category"}
+        quantity: {type: number, minimum: 0, example: 6}
+        unit: {type: string, example: pcs}
+        expires: {type: string, format: date}
+        barcode: {type: string, pattern: "^[0-9]{8,14}$", example: "8690504000017"}
+    Item:
+      allOf:
+        - $ref: "#/components/schemas/NewItem"
+        - type: object
+          required: [id, added]
+          properties:
+            id: {type: string, format: uuid, readOnly: true}
+            added: {type: string, format: date-time, readOnly: true}
+    Ingredient:
+      type: object
+      required: [name, amount]
+      properties:
+        name: {type: string, example: Tomatoes}
+        amount: {type: number, example: 400}
+        unit: {type: string, example: g}
+    Recipe:
+      type: object
+      required: [id, title, servings, ingredients]
+      properties:
+        id: {type: string, example: shakshuka}
+        title: {type: string, example: Shakshuka}
+        servings: {type: integer, minimum: 1, example: 2}
+        minutes: {type: integer, example: 25}
+        ingredients:
+          type: array
+          items: {$ref: "#/components/schemas/Ingredient"}
+        steps:
+          type: array
+          items: {type: string}
+    ShoppingEntry:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, example: Milk}
+        amount: {type: number, example: 1}
+        unit: {type: string, example: l}
+        reason: {type: string, enum: [running_low, recipe, expired]}
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string, example: not_found}
+        message: {type: string, example: No such item}

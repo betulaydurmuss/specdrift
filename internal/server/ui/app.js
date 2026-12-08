@@ -9,6 +9,7 @@
 
   const PAGES = {
     front: { render: frontPage },
+    archive: { render: archivePage },
   };
 
   const state = { meta: null, editions: [], route: null, seq: 0, wire: [], sent: {} };
@@ -169,6 +170,36 @@
     const more = s.changes.length > shown.length ? `<p class="more">and ${s.changes.length - shown.length} more</p>` : "";
     return `<article class="story ${esc(s.level)}"><p><span class="dateline">${esc(s.operation || "The document")} &mdash;</span> ${esc(LEVEL_WORD[s.level])}.</p>` +
       `<h3>${title}</h3><ul>${items}</ul>${more}</article>`;
+  }
+
+  /* ---------- back issues ---------- */
+  async function archivePage() {
+    const surface = await api("/api/surface");
+    const eds = state.editions;
+    const cards = eds.map((e, i) => {
+      const p = surface[i] || {};
+      return `<a class="issue${e.error ? " broken" : ""}" href="#/front/${i}"><div class="mini">The Specdrift Record</div>` +
+        `<div class="ver">${esc(e.version || "?")}</div><div class="src">${esc(e.source)}</div>` +
+        `<div class="meta"><span>${P.plural(e.operations, "operation", "operations")}</span>${i > 0 ? `<b class="${p.breaking ? "red" : ""}">${p.breaking} breaking</b>` : "<span>first issue</span>"}</div>` +
+        (e.error ? `<div class="meta"><span class="muted">${esc(e.error)}</span></div>` : "") + `</a>`;
+    }).join("");
+    const opts = (sel) => eds.map((e, i) => `<option value="${i}"${i === sel ? " selected" : ""}>${esc(e.version || e.source)}</option>`).join("");
+    const form = eds.length > 1 ? `<form class="compare-form" id="cmp"><label for="cmp-from">Compare</label><select id="cmp-from">${opts(0)}</select>` +
+      `<label for="cmp-to">with</label><select id="cmp-to">${opts(eds.length - 1)}</select><button class="btn" type="submit">Print it</button></form>` : "";
+    const html = `<div class="kicker calm">Back issues</div><h1 class="headline">Every edition on file</h1>` +
+      `<p class="deck">Each card is one version of the description, in the order given. Open one to read what changed since the issue before it, or set any two side by side.</p>` +
+      form + `<div class="issues">${cards}</div>` + `<figure class="plate spaced">${P.driftChart(surface, -1)}<figcaption><b>The drift, issue by issue.</b></figcaption></figure>`;
+    return {
+      html,
+      after() {
+        const f = $("#cmp");
+        if (f) f.addEventListener("submit", (e) => {
+          e.preventDefault();
+          location.hash = `#/front/${$("#cmp-from").value}/${$("#cmp-to").value}`;
+        });
+        wirePlate();
+      },
+    };
   }
 
   /* ---------- start ---------- */

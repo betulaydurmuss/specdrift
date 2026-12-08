@@ -464,3 +464,4 @@ table.ruled tr[data-href]:hover td { background: var(--paper-2); }
   .classifieds { column-count: 1; }
   .feature-head .headline { font-size: 26px; }
 }
+.extra[hidden] { display: none; }

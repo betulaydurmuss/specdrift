@@ -471,11 +471,12 @@ func (p *parser) inline(rest string, l line, indent int) (*Node, error) {
 		// A quoted scalar may continue on following lines.
 		for !closed(src) && p.pos < len(p.lines) {
 			next := p.lines[p.pos].raw
-			if next == "" {
+			switch {
+			case next == "":
 				src += "\n"
-			} else if strings.HasSuffix(src, "\n") {
+			case strings.HasSuffix(src, "\n"):
 				src += next
-			} else {
+			default:
 				src += " " + next
 			}
 			p.pos++

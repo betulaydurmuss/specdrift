@@ -2,6 +2,7 @@ package yaml
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -196,7 +197,8 @@ func TestErrors(t *testing.T) {
 		}
 	}
 	_, err := Parse([]byte("a: 1\nb:\n  - x\n   - y\n"))
-	if e, ok := err.(*Error); !ok || e.Line != 4 {
+	var e *Error
+	if !errors.As(err, &e) || e.Line != 4 {
 		t.Errorf("line number: %v", err)
 	}
 }

@@ -12,6 +12,7 @@
     archive: { render: archivePage },
     index: { render: indexPage },
     op: { render: featurePage },
+    wire: { render: wirePage },
   };
 
   const state = { meta: null, editions: [], route: null, seq: 0, wire: [], sent: {} };
@@ -80,6 +81,27 @@
     else if (br) ear.innerHTML = `<small>Forecast</small><b>Stormy</b><span>${P.plural(br, "breaking change", "breaking changes")}</span>`;
     else if (wa) ear.innerHTML = `<small>Forecast</small><b>Unsettled</b><span>${P.plural(wa, "warning", "warnings")}</span>`;
     else ear.innerHTML = `<small>Forecast</small><b>Fair</b><span>nothing breaks</span>`;
+  }
+
+  /* ---------- live updates ---------- */
+  function connect() {
+    const es = new EventSource("/api/stream" + (token ? "?token=" + encodeURIComponent(token) : ""));
+    const press = $("#press");
+    es.addEventListener("hello", () => { press.classList.add("on"); press.querySelector("em").textContent = "presses running"; });
+    es.addEventListener("edition", async (e) => {
+      const i = JSON.parse(e.data).index;
+      await masthead();
+      $("#extra-msg").textContent = `${state.editions[i] ? state.editions[i].source : "A description"} was revised and the paper reset.`;
+      $("#extra").hidden = false;
+    });
+    es.addEventListener("wire", (e) => {
+      const entry = JSON.parse(e.data);
+      state.wire.unshift(entry);
+      state.wire.length = Math.min(state.wire.length, 300);
+      if (state.route && state.route.name === "wire") addTape(entry, true);
+    });
+    es.onerror = () => { press.classList.remove("on"); press.querySelector("em").textContent = "presses stopped"; };
+    $("#extra-read").addEventListener("click", () => { $("#extra").hidden = true; render(); });
   }
 
   /* ---------- router ---------- */
@@ -326,6 +348,45 @@
     });
   }
 
+  /* ---------- the wire ---------- */
+  async function wirePage() {
+    const w = await api("/api/wire?n=200");
+    state.wire = w.entries;
+    const stats = w.stats.slice().sort((a, b) => b.calls - a.calls).slice(0, 14).map((s) => {
+      const [m, p] = splitOp(s.operation);
+      const known = (state.editions.length && s.operation && !s.operation.includes("?"));
+      return `<tr${known ? ` data-href="${opLink(state.editions.length - 1, m, p)}"` : ""}><td><code>${esc(s.operation)}</code></td><td class="mono">${s.calls}</td><td class="mono${s.refused ? " req" : ""}">${s.refused || ""}</td></tr>`;
+    }).join("");
+    const mock = state.meta && state.meta.mock_addr ? `http://${state.meta.mock_addr}/` : "/mock/";
+    const html = `<div class="kicker calm">The wire</div><h1 class="headline">What clients are asking the mock</h1>` +
+      `<p class="deck">Every request the mock answers comes in on this tape, newest at the top. Refusals print in red with the reason: the request did not match the newest edition.</p>` +
+      `<div class="wire-grid"><div class="tape" id="tape"></div><aside><div class="section-head">Most called<em>calls, refused</em></div>` +
+      `<table class="ruled"><tbody>${stats || `<tr><td class="muted">No calls yet.</td></tr>`}</tbody></table>` +
+      `<div class="section-head">Send your own</div><p>The mock listens at <code>${esc(mock)}</code>${state.meta && state.meta.validate ? " and checks each request against the description" : ""}. Add <code>Prefer: code=404</code> to ask for another response, or <code>Prefer: example=name</code> for a named example.</p></aside></div>`;
+    return {
+      html,
+      after() {
+        const tape = $("#tape");
+        if (!state.wire.length) tape.innerHTML = `<p class="empty">Quiet on the wire.</p>`;
+        state.wire.slice().reverse().forEach((e) => addTape(e, false));
+      },
+    };
+  }
+
+  function addTape(e, fresh) {
+    const tape = $("#tape");
+    if (!tape) return;
+    const empty = tape.querySelector(".empty");
+    if (empty) empty.remove();
+    const p = document.createElement("p");
+    const bad = e.status >= 400;
+    p.innerHTML = `${P.clock(e.time)} <span class="st${bad ? " bad" : ""}">${e.status}</span> ${esc(e.method.padEnd(6, " "))} ${esc(e.path + (e.query ? "?" + e.query : ""))} <span class="src">${esc(e.source)}</span>` +
+      (e.problems && e.problems.length ? `<span class="why">${esc(e.problems.join("; "))}</span>` : "");
+    if (fresh) p.classList.add("fresh");
+    tape.insertBefore(p, tape.firstChild);
+    while (tape.children.length > 300) tape.removeChild(tape.lastChild);
+  }
+
   /* ---------- start ---------- */
   async function start() {
     try {
@@ -337,6 +398,7 @@
     } catch (e) { /* the page render reports it */ }
     window.addEventListener("hashchange", render);
     await render();
+    connect();
   }
   start();
 })();

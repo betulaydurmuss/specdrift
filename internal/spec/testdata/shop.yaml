@@ -1,0 +1,99 @@
+openapi: 3.0.3
+info:
+  title: Shop
+  version: "1.0"
+servers:
+  - url: https://shop.example/api
+paths:
+  /items:
+    get:
+      operationId: listItems
+      tags: [items]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of items
+          headers:
+            X-Total:
+              schema: {type: integer}
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Item'}
+    post:
+      operationId: createItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewItem'}
+      responses:
+        '201':
+          $ref: '#/components/responses/Created'
+  /items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getItem
+      responses:
+        '200':
+          description: The item
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Item'}
+        '404':
+          description: Not found
+    delete:
+      responses:
+        '204':
+          description: Gone
+  /broken/{a}:
+    get:
+      operationId: getItem
+      parameters:
+        - name: b
+          in: path
+          schema: {type: string}
+      responses:
+        '400':
+          description: bad
+components:
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+  responses:
+    Created:
+      description: Created
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Item'}
+  schemas:
+    NewItem:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        price: {type: number, exclusiveMinimum: true, minimum: 0}
+        tags:
+          type: array
+          items: {type: string}
+    Item:
+      allOf:
+        - $ref: '#/components/schemas/NewItem'
+        - type: object
+          required: [id]
+          properties:
+            id: {type: string, format: uuid, readOnly: true}
+            status: {type: string, enum: [draft, live], nullable: true}
+            parent: {$ref: '#/components/schemas/Item'}
+    Orphan:
+      type: string
+    Weird:
+      type: array

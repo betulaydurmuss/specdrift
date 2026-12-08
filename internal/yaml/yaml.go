@@ -342,6 +342,9 @@ func (p *parser) list(indent int) (*Node, error) {
 		if l.indent < indent || !isItem(l.raw) {
 			return n, nil
 		}
+		if docMarker(l) {
+			return n, nil
+		}
 		if l.indent > indent {
 			return nil, &Error{l.num, "unexpected indentation in a list"}
 		}
@@ -357,6 +360,11 @@ func (p *parser) list(indent int) (*Node, error) {
 			} else {
 				item, err = p.block(p.lines[p.pos].indent)
 			}
+		case isItem(rest):
+			// "- - x" opens a nested list indented to the inner dash.
+			col := l.indent + (len(l.raw) - len(rest))
+			p.lines[p.pos] = line{num: l.num, indent: col, raw: rest}
+			item, err = p.list(col)
 		case keyAt(rest) >= 0 && rest[0] != '[' && rest[0] != '{':
 			// "- key: value" opens a mapping indented to the key.
 			col := l.indent + (len(l.raw) - len(rest))
@@ -382,6 +390,9 @@ func (p *parser) mapping(indent int) (*Node, error) {
 		}
 		l := p.lines[p.pos]
 		if l.indent < indent {
+			return n, nil
+		}
+		if docMarker(l) {
 			return n, nil
 		}
 		if l.indent > indent {
@@ -779,7 +790,7 @@ func (f *flow) space() {
 	}
 }
 
-func (f *flow) err(msg string) error { return &Error{f.line, msg} }
+func (f *flow) err(msg string) error { return &Error{f.line, "flow collection: " + msg} }
 
 func (f *flow) value() (*Node, error) {
 	f.space()
@@ -876,3 +887,5 @@ func clip(s string) string {
 	}
 	return s
 }
+
+func docMarker(l line) bool { return l.indent == 0 && (l.raw == "---" || l.raw == "...") }

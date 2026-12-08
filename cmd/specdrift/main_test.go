@@ -48,7 +48,7 @@ func TestDiff(t *testing.T) {
 
 func TestCheck(t *testing.T) {
 	var out, errb bytes.Buffer
-	if code := run([]string{"check", specs + "pantry-2.0.yaml"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "0 errors, 0 warnings") {
+	if code := run([]string{"check", specs + "pantry-1.1.yaml"}, &out, &errb); code != 0 || !strings.Contains(out.String(), "0 errors, 0 warnings") {
 		t.Fatalf("%d %s", code, out.String())
 	}
 	out.Reset()
@@ -73,5 +73,15 @@ func TestAddresses(t *testing.T) {
 	}
 	if panelURL("127.0.0.1:1", "t") != "http://127.0.0.1:1/?token=t" || clip("abcdef", 5) != "ab..." {
 		t.Fatal("helpers")
+	}
+}
+
+func TestCheckStrict(t *testing.T) {
+	var out, errb bytes.Buffer
+	if code := run([]string{"check", specs + "pantry-2.0.yaml"}, &out, &errb); code != 0 {
+		t.Fatal("warnings alone pass")
+	}
+	if code := run([]string{"check", "-strict", specs + "pantry-2.0.yaml"}, &out, &errb); code != 1 {
+		t.Fatal("-strict fails on warnings")
 	}
 }

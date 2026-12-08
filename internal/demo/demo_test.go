@@ -17,10 +17,14 @@ func TestEditions(t *testing.T) {
 	if len(eds) != 3 || eds[2].Version != "2.0" || eds[0].Source != "pantry-1.0.yaml" {
 		t.Fatalf("%d editions", len(eds))
 	}
-	for _, s := range eds {
+	for _, s := range eds[:2] {
 		if n := s.Count(spec.Error) + s.Count(spec.Warning); n != 0 {
 			t.Errorf("%s has %d problems: %+v", s.Version, n, s.Problems[0])
 		}
+	}
+	// 2.0 is a draft with something for the corrections page.
+	if last := eds[2]; last.Count(spec.Error) != 0 || last.Count(spec.Warning) != 1 || last.Count(spec.Info) != 1 {
+		t.Errorf("2.0 problems: %+v", last.Problems)
 	}
 	if _, err := File("9.9"); err == nil {
 		t.Fatal("missing file")

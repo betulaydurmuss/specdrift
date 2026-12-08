@@ -76,7 +76,6 @@ paths:
           $ref: "#/components/responses/BadRequest"
   /items/bulk:
     post:
-      operationId: addItems
       summary: Put several things in the pantry at once
       tags: [items]
       parameters:
@@ -295,6 +294,13 @@ components:
         steps:
           type: array
           items: {type: string}
+    ShoppingEntry:
+      type: object
+      description: Left over from 1.x; nothing refers to it any more.
+      required: [name]
+      properties:
+        name: {type: string, example: Milk}
+        amount: {type: number, example: 1}
     Change:
       type: object
       required: [at, field]

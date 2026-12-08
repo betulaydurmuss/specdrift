@@ -137,7 +137,7 @@ func deck(r *diff.Report, level string) string {
 		if c.Level != level || c.Code == "version-changed" {
 			continue
 		}
-		msg := c.Message
+		msg := subject(c) + c.Message
 		key := c.Code + msg
 		if seen[key] {
 			continue
@@ -220,4 +220,21 @@ func orDash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// subject names what a change is about when its message does not: "may
+// now be null" becomes "barcode may now be null".
+func subject(c diff.Change) string {
+	where := c.Where
+	if i := strings.LastIndex(where, ": "); i >= 0 {
+		where = where[i+2:]
+	}
+	if i := strings.LastIndexAny(where, ". "); i >= 0 {
+		where = where[i+1:]
+	}
+	where = strings.Trim(where, "[]{}*")
+	if where == "" || strings.Contains(c.Message, where) || c.Op == "" {
+		return ""
+	}
+	return where + " "
 }

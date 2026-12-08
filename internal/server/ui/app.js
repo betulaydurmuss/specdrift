@@ -1,0 +1,187 @@
+/* specdrift panel: routing, data and the pages of the paper. */
+(function () {
+  "use strict";
+
+  const P = window.Press;
+  const esc = P.esc;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const pageEl = $("#page");
+
+  const PAGES = {
+    front: { render: frontPage },
+  };
+
+  const state = { meta: null, editions: [], route: null, seq: 0, wire: [], sent: {} };
+
+  /* ---------- token and API ---------- */
+  const params = new URLSearchParams(location.search);
+  let token = "";
+  try {
+    if (params.get("token")) sessionStorage.setItem("specdrift-token", params.get("token"));
+    token = sessionStorage.getItem("specdrift-token") || "";
+  } catch (e) {
+    token = params.get("token") || "";
+  }
+  const auth = () => (token ? { Authorization: "Bearer " + token } : {});
+
+  async function api(path) {
+    const res = await fetch(path, { headers: auth() });
+    if (!res.ok) {
+      let msg = res.status + " " + res.statusText;
+      try { msg = (await res.json()).error || msg; } catch (e) { /* not JSON */ }
+      throw new Error(msg);
+    }
+    return res.json();
+  }
+
+  /* ---------- helpers ---------- */
+  const opLink = (edition, method, path) => `#/op/${edition}/${method}/${encodeURIComponent(path)}`;
+  const LEVEL_WORD = { breaking: "Breaking", warning: "Caution", info: "Notice" };
+  function edName(i) {
+    const e = state.editions[i];
+    return e ? (e.version || e.source || "#" + (i + 1)) : "#" + (i + 1);
+  }
+  function splitOp(op) {
+    const i = op.indexOf(" ");
+    return i < 0 ? ["", op] : [op.slice(0, i), op.slice(i + 1)];
+  }
+  function rowLinks(root) {
+    root.querySelectorAll("tr[data-href]").forEach((tr) => {
+      tr.tabIndex = 0;
+      tr.addEventListener("click", () => { location.hash = tr.dataset.href; });
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter") location.hash = tr.dataset.href; });
+    });
+  }
+
+  /* ---------- masthead ---------- */
+  async function masthead() {
+    state.editions = await api("/api/editions");
+    const last = state.editions[state.editions.length - 1];
+    if (!last) return;
+    $("#ear-left").innerHTML = `<small>This edition</small><b>${esc(last.version || "-")}</b><span>${P.plural(last.operations, "operation", "operations")}</span>`;
+    $("#folio-vol").textContent = `Vol. ${P.roman(state.editions.length)} · No. ${state.editions.length}`;
+    $("#folio-date").textContent = P.longDate(Date.now());
+    $("#folio-api").textContent = last.title || last.source;
+    document.title = (last.title || "specdrift") + " · The Specdrift Record";
+    let br = 0, wa = 0;
+    if (state.editions.length > 1) {
+      try {
+        const s = await api("/api/surface");
+        const p = s[s.length - 1];
+        br = p.breaking; wa = p.warnings;
+      } catch (e) { /* the ear stays plain */ }
+    }
+    const ear = $("#ear-right");
+    ear.classList.toggle("storm", br > 0);
+    if (state.editions.length < 2) ear.innerHTML = `<small>Forecast</small><b>Calm</b><span>one edition on file</span>`;
+    else if (br) ear.innerHTML = `<small>Forecast</small><b>Stormy</b><span>${P.plural(br, "breaking change", "breaking changes")}</span>`;
+    else if (wa) ear.innerHTML = `<small>Forecast</small><b>Unsettled</b><span>${P.plural(wa, "warning", "warnings")}</span>`;
+    else ear.innerHTML = `<small>Forecast</small><b>Fair</b><span>nothing breaks</span>`;
+  }
+
+  /* ---------- router ---------- */
+  function parse() {
+    const h = location.hash.replace(/^#\/?/, "");
+    const parts = h.split("/");
+    const name = PAGES[parts[0]] ? parts[0] : "front";
+    return { name, args: parts.slice(1).map((p) => decodeURIComponent(p)) };
+  }
+
+  async function render() {
+    const route = parse();
+    state.route = route;
+    const seq = ++state.seq;
+    document.querySelectorAll(".sections a").forEach((a) => {
+      a.classList.toggle("on", a.dataset.page === route.name || (route.name === "op" && a.dataset.page === "index"));
+    });
+    pageEl.innerHTML = `<p class="loading">Setting type</p>`;
+    try {
+      const out = await PAGES[route.name].render(route.args);
+      if (seq !== state.seq) return;
+      pageEl.innerHTML = out.html;
+      rowLinks(pageEl);
+      if (out.after) out.after();
+      window.scrollTo(0, 0);
+    } catch (e) {
+      if (seq !== state.seq) return;
+      const n = $("#tpl-error").content.cloneNode(true);
+      n.querySelector(".stop-msg").textContent = e.message;
+      pageEl.innerHTML = "";
+      pageEl.appendChild(n);
+    }
+  }
+
+  /* ---------- front page ---------- */
+  async function frontPage(args) {
+    let q = "";
+    if (args.length === 2) q = `?from=${encodeURIComponent(args[0])}&to=${encodeURIComponent(args[1])}`;
+    else if (args.length === 1 && args[0] !== "") q = `?to=${encodeURIComponent(args[0])}`;
+    const [c, surface] = await Promise.all([api("/api/compare" + q), api("/api/surface")]);
+    const r = c.report, f = c.front;
+    const from = c.from, to = c.to;
+    const byline = `<div class="byline"><span>From the specdrift desk</span><span>${esc(r.old.source)} &rarr; ${esc(r.new.source)}</span><span>Edition ${to + 1} of ${state.editions.length}</span></div>`;
+    const head = `<div class="kicker${f.kicker === "Breaking" ? "" : " calm"}">${esc(f.kicker)}</div><h1 class="headline">${esc(f.headline)}</h1>` +
+      (f.deck ? `<p class="deck">${P.code(f.deck)}</p>` : "") + byline;
+    if (from === to) {
+      return { html: head + `<div class="no-news"><p class="deck">Only one edition is on file. Pass two or more descriptions to <code>specdrift serve</code> and this page will report what changed between them.</p></div>` + sidebarOnly(surface, to, r) };
+    }
+    const main = f.stories.filter((s) => s.level !== "info");
+    const brief = f.stories.filter((s) => s.level === "info");
+    const stories = main.map((s) => story(s, from, to)).join("");
+    const numbers = `<div class="numbers"><h4>By the numbers</h4><dl>
+      <dt class="red">${r.changes.filter((x) => x.level === "breaking").length}</dt><dd>breaking changes</dd>
+      <dt>${r.changes.filter((x) => x.level === "warning").length}</dt><dd>changes to read twice</dd>
+      <dt>${r.changes.filter((x) => x.level === "info").length}</dt><dd>additions and notes</dd>
+      <dt>${r.operations_changed}</dt><dd>of ${Math.max(r.old.operations, r.new.operations)} operations touched</dd>
+    </dl></div>`;
+    const briefs = brief.length ? `<div class="section-head">In brief<em>${brief.length}</em></div><div class="brief">${brief.map((s) => {
+      const [m, p] = splitOp(s.operation);
+      const link = s.operation ? `<a href="${opLink(to, m, p)}"><b>${esc(s.operation)}</b></a>` : "<b>The document</b>";
+      return `<p>${link}. ${P.code(s.changes.map((x) => x.message).join("; "))}.</p>`;
+    }).join("")}</div>` : "";
+    const html = head + `<div class="front"><div class="main"><div class="columns">` +
+      `<p class="lead">${P.code(f.lead)}</p>${stories || `<p class="muted">Nothing that needs a second look.</p>`}</div></div>` +
+      `<aside class="side">${numbers}${plate(surface, to)}${briefs}</aside></div>`;
+    return { html, after: wirePlate };
+  }
+
+  function sidebarOnly(surface, to) {
+    return `<div class="front"><div class="main"></div><aside class="side">${plate(surface, to)}</aside></div>`;
+  }
+
+  function plate(surface, current) {
+    return `<figure class="plate">${P.driftChart(surface, current)}<figcaption><b>The drift.</b> Operations in each edition: light screen unchanged, dark screen changed, solid new, red hatching withdrawn. Red figures count breaking changes. Choose a column to read that edition.</figcaption></figure>`;
+  }
+
+  function wirePlate() {
+    pageEl.querySelectorAll(".plate .col-hit").forEach((r) => r.addEventListener("click", () => {
+      location.hash = "#/front/" + r.dataset.edition;
+    }));
+  }
+
+  function story(s, from, to) {
+    const [m, p] = splitOp(s.operation);
+    const removed = s.changes.some((x) => x.code === "endpoint-removed");
+    const link = s.operation ? opLink(removed ? from : to, m, p) : "";
+    const title = s.operation ? `<a href="${link}">${esc(s.headline)}</a>` : esc(s.headline);
+    const shown = s.changes.slice(0, 6);
+    const items = shown.map((x) => `<li class="${esc(x.level)}">${x.where ? `<code>${esc(x.where)}</code>: ` : ""}${P.code(x.message)}</li>`).join("");
+    const more = s.changes.length > shown.length ? `<p class="more">and ${s.changes.length - shown.length} more</p>` : "";
+    return `<article class="story ${esc(s.level)}"><p><span class="dateline">${esc(s.operation || "The document")} &mdash;</span> ${esc(LEVEL_WORD[s.level])}.</p>` +
+      `<h3>${title}</h3><ul>${items}</ul>${more}</article>`;
+  }
+
+  /* ---------- start ---------- */
+  async function start() {
+    try {
+      state.meta = await api("/api/meta");
+      $("#colo-mode").textContent = state.meta.mode === "demo" ? "Demo edition: an invented API" : "Set from the files given";
+      $("#colo-version").textContent = state.meta.version;
+      $("#colo-mock").textContent = state.meta.mock_addr ? "Mock at http://" + state.meta.mock_addr + "/ and /mock/" : "Mock at /mock/";
+      await masthead();
+    } catch (e) { /* the page render reports it */ }
+    window.addEventListener("hashchange", render);
+    await render();
+  }
+  start();
+})();

@@ -1,0 +1,16 @@
+# Loopback demo: the container listens on all of its own interfaces, but the
+# ports are published on the host's loopback only.
+services:
+  specdrift:
+    build:
+      context: ..
+    image: specdrift:local
+    environment:
+      SPECDRIFT_TOKEN: ${SPECDRIFT_TOKEN:-change-me}
+    ports:
+      - "127.0.0.1:8747:8747"
+      - "127.0.0.1:8748:8748"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

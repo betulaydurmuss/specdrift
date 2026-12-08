@@ -13,6 +13,7 @@
     index: { render: indexPage },
     op: { render: featurePage },
     wire: { render: wirePage },
+    corrections: { render: correctionsPage },
   };
 
   const state = { meta: null, editions: [], route: null, seq: 0, wire: [], sent: {} };
@@ -385,6 +386,20 @@
     if (fresh) p.classList.add("fresh");
     tape.insertBefore(p, tape.firstChild);
     while (tape.children.length > 300) tape.removeChild(tape.lastChild);
+  }
+
+  /* ---------- corrections ---------- */
+  async function correctionsPage(args) {
+    const edition = args[0] !== undefined && args[0] !== "" ? Number(args[0]) : state.editions.length - 1;
+    const c = await api("/api/check?edition=" + edition);
+    const word = { error: "Error", warning: "Warning", info: "Note" };
+    const items = c.problems.map((p) => `<p class="correction"><b class="${esc(p.severity)}">${esc(word[p.severity] || p.severity)}.</b> In <code>${esc(p.where)}</code>${p.line ? `, line ${p.line}` : ""}: ${P.code(p.message)}.</p>`).join("");
+    const picker = state.editions.map((e, i) => i === edition ? `<b>${esc(edName(i))}</b>` : `<a href="#/corrections/${i}">${esc(edName(i))}</a>`).join(" · ");
+    const count = (s) => c.problems.filter((p) => p.severity === s).length;
+    const html = `<div class="kicker calm">Corrections and clarifications</div><h1 class="headline">${c.problems.length ? `${P.plural(count("error"), "error", "errors")}, ${P.plural(count("warning"), "warning", "warnings")} in ${esc(c.source)}` : `${esc(c.source)} reads cleanly`}</h1>` +
+      `<div class="byline"><span>What specdrift check found</span><span>Editions: ${picker}</span></div>` +
+      (items ? `<div class="corrections">${items}</div>` : `<p class="deck">Nothing to correct: every reference resolves, every path parameter is described and every operation has a success response.</p>`);
+    return { html };
   }
 
   /* ---------- start ---------- */

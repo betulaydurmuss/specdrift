@@ -412,8 +412,10 @@ func (c *cmp) schema(a, b *spec.Schema, dir direction, where string) {
 			c.add(Breaking, "now-nullable", where, "may now be null")
 		case dir == request && !fb.Nullable:
 			c.add(Breaking, "no-longer-nullable", where, "null is no longer accepted")
+		case fb.Nullable:
+			c.add(Info, "nullable-changed", where, "now accepts null")
 		default:
-			c.add(Info, "nullable-changed", where, "nullable %t becomes %t", fa.Nullable, fb.Nullable)
+			c.add(Info, "nullable-changed", where, "is never null any more")
 		}
 	}
 	if !fa.Deprecated && fb.Deprecated {
@@ -607,8 +609,10 @@ func (c *cmp) props(a, b *spec.Schema, dir direction, where string) {
 			c.add(Breaking, "property-now-required", at, "property %q is now required", p.Name)
 		case wasReq && !isReq && dir == response:
 			c.add(Breaking, "property-now-optional", at, "property %q may now be missing", p.Name)
-		case wasReq != isReq:
-			c.add(Info, "required-changed", at, "property %q required %t becomes %t", p.Name, wasReq, isReq)
+		case isReq && !wasReq:
+			c.add(Info, "required-changed", at, "property %q is now always present", p.Name)
+		case wasReq && !isReq:
+			c.add(Info, "required-changed", at, "property %q is now optional", p.Name)
 		}
 		c.schema(p.Schema, q, dir, at)
 	}

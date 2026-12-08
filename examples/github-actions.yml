@@ -1,0 +1,26 @@
+# Fail a pull request that breaks the API contract.
+# Copy into .github/workflows/ and adjust the path to your description.
+name: api-contract
+on:
+  pull_request:
+    paths: ["api/openapi.yaml"]
+permissions:
+  contents: read
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - run: go install github.com/betulaydurmuss/specdrift/cmd/specdrift@latest
+      - name: Previous version of the description
+        run: git show origin/${{ github.base_ref }}:api/openapi.yaml > /tmp/base.yaml
+      - name: Compare
+        shell: bash # fail the step when specdrift does, despite the pipe
+        run: |
+          specdrift check api/openapi.yaml
+          specdrift diff -format markdown /tmp/base.yaml api/openapi.yaml | tee -a "$GITHUB_STEP_SUMMARY"

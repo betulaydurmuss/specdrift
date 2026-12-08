@@ -296,6 +296,7 @@
 
   const SAMPLE_UUID = "0d6f4b1c-2a7e-4f3b-9a51-6c8d2e7f1a90";
   function sampleFor(p) {
+    if (p.sample) return p.sample;
     const t = p.schema.type || "";
     if (p.schema.enum) return p.schema.enum[0];
     if (t.includes("uuid")) return SAMPLE_UUID;
@@ -356,7 +357,7 @@
     state.wire = w.entries;
     const stats = w.stats.slice().sort((a, b) => b.calls - a.calls).slice(0, 14).map((s) => {
       const [m, p] = splitOp(s.operation);
-      const known = (state.editions.length && s.operation && !s.operation.includes("?"));
+      const known = s.known;
       return `<tr${known ? ` data-href="${opLink(state.editions.length - 1, m, p)}"` : ""}><td><code>${esc(s.operation)}</code></td><td class="mono">${s.calls}</td><td class="mono${s.refused ? " req" : ""}">${s.refused || ""}</td></tr>`;
     }).join("");
     const mock = state.meta && state.meta.mock_addr ? `http://${state.meta.mock_addr}/` : "/mock/";

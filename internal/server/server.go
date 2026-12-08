@@ -403,6 +403,8 @@ type ParamView struct {
 	Deprecated  bool   `json:"deprecated,omitempty"`
 	Description string `json:"description,omitempty"`
 	Schema      *Node  `json:"schema"`
+	// Sample is a value that passes the schema, for filling in forms.
+	Sample string `json:"sample,omitempty"`
 }
 
 // MediaView is one content type with a printed schema and a sample body.
@@ -458,7 +460,11 @@ func (s *Server) op(w http.ResponseWriter, r *http.Request) {
 	params := func(ps []*spec.Param) []ParamView {
 		out := []ParamView{}
 		for _, p := range ps {
-			out = append(out, ParamView{p.Name, p.In, p.Required, p.Deprecated, p.Description, Tree("", p.Schema)})
+			sample := ""
+			if v := g.Value(p.Schema, p.Name); v != nil {
+				sample = fmt.Sprint(v)
+			}
+			out = append(out, ParamView{p.Name, p.In, p.Required, p.Deprecated, p.Description, Tree("", p.Schema), sample})
 		}
 		return out
 	}
@@ -542,6 +548,8 @@ type WireStat struct {
 	Op      string `json:"operation"`
 	Calls   int    `json:"calls"`
 	Refused int    `json:"refused"`
+	// Known is false for requests that matched no operation.
+	Known bool `json:"known"`
 }
 
 func (s *Server) wire(w http.ResponseWriter, r *http.Request) {
@@ -563,7 +571,7 @@ func (s *Server) wire(w http.ResponseWriter, r *http.Request) {
 		}
 		st := stats[key]
 		if st == nil {
-			st = &WireStat{Op: key}
+			st = &WireStat{Op: key, Known: e.Op != ""}
 			stats[key] = st
 			order = append(order, key)
 		}
